@@ -41,6 +41,7 @@ export class UsersService {
         'isOnline',
         'lastActive',
         'privacySettings',
+        'expoPushToken',
       ],
     });
 
@@ -88,6 +89,12 @@ export class UsersService {
     if (data.avatar !== undefined) filtered.avatar = data.avatar;
     await this.userRepository.update(id, filtered);
     return this.findOne(id);
+  }
+
+  async setExpoPushToken(userId: string, token: string | null): Promise<void> {
+    await this.userRepository.update(userId, {
+      expoPushToken: token || null,
+    });
   }
 
   /**

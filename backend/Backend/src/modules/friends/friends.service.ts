@@ -10,6 +10,7 @@ import { Repository, In, Not } from 'typeorm';
 import { Friendship, FriendshipStatus } from './friendship.entity';
 import { User } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class FriendsService {
@@ -17,12 +18,14 @@ export class FriendsService {
     @InjectRepository(Friendship)
     private friendshipRepository: Repository<Friendship>,
     private usersService: UsersService,
+    private notificationsService: NotificationsService,
   ) {}
 
   /**
    * Envoyer une demande d'ami
    */
   async sendFriendRequest(userId: string, friendEmail: string) {
+    const sender = await this.usersService.findOne(userId);
     // Trouver l'ami par email
     const friend = await this.usersService.findByEmail(friendEmail);
     if (!friend) {
@@ -61,6 +64,11 @@ export class FriendsService {
     });
 
     await this.friendshipRepository.save(friendship);
+
+    // Send push notification to receiver (non-blocking)
+    this.notificationsService
+      .sendFriendRequestPush(friend.id, { name: sender?.name, email: sender?.email })
+      .catch(() => {});
 
     return {
       message: 'Demande d\'ami envoyée',

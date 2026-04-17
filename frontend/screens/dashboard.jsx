@@ -49,7 +49,9 @@ export default function Dashboard({ navigation }) {
   const nearbyFriends = useMemo(() => {
     if (!currentPosition) return [];
     return friends.filter((f) => {
-      const loc = friendLocations.find(l => l.userId === f.id);
+      if (String(f.id) === String(user?.id)) return false;
+      if (!f.isOnline) return false;
+      const loc = friendLocations.find(l => String(l.userId) === String(f.id));
       if (!loc || loc.latitude == null || loc.longitude == null) return false;
       const d = haversineKm(
         parseFloat(currentPosition.latitude), parseFloat(currentPosition.longitude),
@@ -57,7 +59,7 @@ export default function Dashboard({ navigation }) {
       );
       return d <= 1;
     });
-  }, [friends, friendLocations, currentPosition]);
+  }, [friends, friendLocations, currentPosition, user]);
 
   // Derive initials from the user's name
   const initials = user?.name
@@ -86,12 +88,12 @@ export default function Dashboard({ navigation }) {
         </View>
         <View style={[styles.statCard, { backgroundColor: '#dcfce7' }]}>
           <Text style={styles.statEmoji}>📍</Text>
-          <Text style={styles.statBig}>{friends.filter((f) => f.isOnline).length}</Text>
+          <Text style={styles.statBig}>{friends.filter((f) => f.isOnline && String(f.id) !== String(user?.id)).length}</Text>
           <Text style={styles.statLabel}>Online{'\n'}Now</Text>
         </View>
         <View style={[styles.statCard, { backgroundColor: '#fef9c3' }]}>
           <Text style={styles.statEmoji}>🤝</Text>
-          <Text style={styles.statBig}>{friends.length}</Text>
+          <Text style={styles.statBig}>{friends.filter((f) => String(f.id) !== String(user?.id)).length}</Text>
           <Text style={styles.statLabel}>Total{'\n'}Friends</Text>
         </View>
       </View>
@@ -138,7 +140,7 @@ export default function Dashboard({ navigation }) {
       {/* Friends list preview */}
       <Text style={styles.sectionTitle}>Your Friends</Text>
       <View style={styles.activityList}>
-        {friends.slice(0, 5).map((f) => (
+        {friends.filter(f => String(f.id) !== String(user?.id)).slice(0, 5).map((f) => (
           <View key={f.id} style={styles.activityRow}>
             <View style={[styles.activityDot, { backgroundColor: f.isOnline ? '#22c55e' : '#d1d5db' }]} />
             <Text style={styles.activityText}>
@@ -146,7 +148,7 @@ export default function Dashboard({ navigation }) {
             </Text>
           </View>
         ))}
-        {friends.length === 0 && (
+        {friends.filter(f => String(f.id) !== String(user?.id)).length === 0 && (
           <Text style={styles.emptyActivity}>No friends yet — go find some!</Text>
         )}
       </View>

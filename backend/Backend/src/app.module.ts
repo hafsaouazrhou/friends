@@ -8,6 +8,7 @@ import { UsersModule } from './modules/users/users.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { FriendsModule } from './modules/friends/friends.module';
 import { LocationModule } from './modules/location/location.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { LocationModule } from './modules/location/location.module';
     AuthModule,
     FriendsModule,
     LocationModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

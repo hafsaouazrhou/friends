@@ -136,12 +136,12 @@ class SocketService extends EventEmitter {
 
     // A friend updated their location
     this.socket.on('friendLocationUpdate', (data) => {
-      // Normalize to the shape the Redux slice expects: { userId, latitude, longitude, lastUpdated }
+      // Normalize to the shape the Redux slice expects: { userId, latitude, longitude, timestamp }
       this.emit('friend:moved', {
         userId: data.userId,
         latitude: data.latitude,
         longitude: data.longitude,
-        lastUpdated: data.timestamp ? new Date(data.timestamp).toISOString() : new Date().toISOString(),
+        timestamp: data.timestamp ? new Date(data.timestamp).toISOString() : new Date().toISOString(),
       });
     });
 

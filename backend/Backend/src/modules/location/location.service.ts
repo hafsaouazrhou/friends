@@ -109,11 +109,17 @@ export class LocationService {
   async getFriendsLocations(userId: string): Promise<SanitizedLocation[]> {
     // Récupérer la liste des amis
     const friends = await this.friendsService.getFriends(userId);
-    const friendIds = friends.map(f => f.id);
+    // Ne renvoyer que les amis "en ligne" (déjà corrigé dans FriendsService avec threshold 5 min)
+    const onlineFriends = friends.filter((f) => f.isOnline);
+    const friendIds = onlineFriends.map((f) => f.id);
 
     if (friendIds.length === 0) {
       return [];
     }
+
+    // Filtrer les positions trop anciennes (ex: > 5 minutes)
+    const MAX_AGE_MS = 5 * 60 * 1000;
+    const since = new Date(Date.now() - MAX_AGE_MS);
 
     // Récupérer la dernière position de chaque ami
     const locations = await this.locationRepository
@@ -126,6 +132,7 @@ export class LocationService {
             .from(Location, 'l2')
             .where('l2.userId IN (:...friendIds)', { friendIds })
             .andWhere('l2.isSharing = :isSharing', { isSharing: true })
+            .andWhere('l2.timestamp > :since', { since })
             .groupBy('l2.userId');
         },
         'latest',
@@ -355,4 +362,4 @@ export class LocationService {
 
     return sharingFriendIds;
   }
-}
+}

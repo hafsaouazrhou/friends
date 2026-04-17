@@ -87,11 +87,18 @@ export default function MapScreen({ navigation }) {
   // friends is a flat array of { id, name, isOnline, ... }
   // We join on id === userId to get enriched friend objects
   const enrichedFriends = useMemo(() => {
+    const MAX_AGE_MS = 5 * 60 * 1000;
+    const now = Date.now();
     return friends
-      .filter((friend) => friend.id !== authUser?.id)
+      .filter((friend) => String(friend.id) !== String(authUser?.id))
+      .filter((friend) => friend.isOnline) // don't show offline users
       .map((friend) => {
-        const loc = friendLocations.find((l) => l.userId === friend.id);
+        const loc = friendLocations.find((l) => String(l.userId) === String(friend.id));
         if (!loc || loc.latitude == null || loc.longitude == null) return { ...friend, location: null };
+        const tsMs = loc.timestamp ? Date.parse(loc.timestamp) : 0;
+        if (!tsMs || !Number.isFinite(tsMs) || (now - tsMs) > MAX_AGE_MS) {
+          return { ...friend, location: null }; // ignore stale
+        }
         return {
           ...friend,
           location: {
@@ -159,7 +166,7 @@ export default function MapScreen({ navigation }) {
   const handleToggleSharing = () => dispatch(toggleLocationSharing(!isSharing));
 
   // ── Own-position display helpers ───────────────────────────────────────────
-  const myInitials   = getInitials(authUser?.name || "Me");
+  const myInitials   = getInitials(authUser?.name || "You");
   const myCoords     = currentCoords || currentPosition;
   const initialRegion = {
     latitude: parseFloat(myCoords?.latitude || CASABLANCA.latitude),
@@ -182,6 +189,8 @@ export default function MapScreen({ navigation }) {
         {/* ── Own position marker ───────────────────────────────────── */}
         {myCoords && myCoords.latitude != null && myCoords.longitude != null && (
           <Marker
+            key="my-location"
+            identifier="my-location"
             coordinate={{
               latitude: parseFloat(myCoords.latitude),
               longitude: parseFloat(myCoords.longitude)
@@ -196,16 +205,16 @@ export default function MapScreen({ navigation }) {
               <View style={styles.myMarkerBubble}>
                 <Text style={styles.myMarkerInitials}>{myInitials}</Text>
               </View>
-              {/* "Me" label */}
+              {/* "You" label */}
               <View style={styles.myMarkerLabel}>
-                <Text style={styles.myMarkerLabelText}>Me</Text>
+                <Text style={styles.myMarkerLabelText}>You</Text>
               </View>
             </View>
           </Marker>
         )}
 
         {/* ── Friend markers ────────────────────────────────────────── */}
-        {enrichedFriends.map((friend) => (
+        {friendsWithDistance.map((friend) => (
           <FriendMarker
             key={friend.id}
             friend={friend}
@@ -256,7 +265,7 @@ export default function MapScreen({ navigation }) {
         {sheetOpen && (
           <FlatList
             data={friendsWithDistance}
-            keyExtractor={(f) => f.id}
+            keyExtractor={(f) => String(f.id)}
             renderItem={({ item }) => (
               <TouchableOpacity
                 style={styles.sheetRow}
@@ -370,7 +379,7 @@ const styles = StyleSheet.create({
   fabs: {
     position: "absolute",
     right: 16,
-    bottom: 320,
+    bottom: 100,
     gap: 12,
   },
   fab: {

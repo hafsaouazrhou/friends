@@ -46,6 +46,13 @@ export class User {
     showExactLocation: boolean;
   };
 
+  /**
+   * Expo push token used for mobile push notifications.
+   * Example: ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]
+   */
+  @Column({ type: 'text', nullable: true })
+  expoPushToken: string | null;
+
   // Relations
   @OneToMany(() => Friendship, (friendship) => friendship.user)
   friendships: Friendship[];

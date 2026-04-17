@@ -94,24 +94,64 @@ const locationSlice = createSlice({
      * Update a single friend's location from WebSocket.
      */
     updateFriendLocationInMap: (state, action) => {
-      const { userId, latitude, longitude, lastUpdated } = action.payload;
-      const idx = state.friendLocations.findIndex((f) => f.userId === userId);
+      const { userId, latitude, longitude, timestamp } = action.payload;
+      const idx = state.friendLocations.findIndex((f) => String(f.userId) === String(userId));
       if (idx !== -1) {
+        const prevTs = state.friendLocations[idx]?.timestamp
+          ? Date.parse(state.friendLocations[idx].timestamp)
+          : 0;
+        const nextTs = timestamp ? Date.parse(timestamp) : Date.now();
+        if (Number.isFinite(prevTs) && Number.isFinite(nextTs) && nextTs < prevTs) {
+          return; // ignore out-of-order / older updates
+        }
         state.friendLocations[idx] = {
           ...state.friendLocations[idx],
           latitude,
           longitude,
-          lastUpdated,
+          timestamp,
         };
       } else {
         state.friendLocations.push({
           userId,
           latitude,
           longitude,
-          lastUpdated,
+          timestamp,
           isMoving: true, // assumption on live update
         });
       }
+    },
+
+    /**
+     * Replace/update friendLocations from a socket bulk payload.
+     * Payload: array of { userId, latitude, longitude, timestamp, isMoving?, isSharing? }
+     */
+    setFriendLocationsFromSocket: (state, action) => {
+      const incoming = Array.isArray(action.payload) ? action.payload : [];
+      const byId = new Map();
+
+      // seed existing
+      state.friendLocations.forEach((l) => {
+        if (l?.userId != null) byId.set(String(l.userId), l);
+      });
+
+      // upsert incoming
+      incoming.forEach((l) => {
+        if (!l || l.userId == null) return;
+        const key = String(l.userId);
+        const prev = byId.get(key) || { userId: l.userId };
+        const prevTs = prev?.timestamp ? Date.parse(prev.timestamp) : 0;
+        const nextTs = l?.timestamp ? Date.parse(l.timestamp) : Date.now();
+        if (Number.isFinite(prevTs) && Number.isFinite(nextTs) && nextTs < prevTs) {
+          return; // keep newer one
+        }
+        byId.set(key, {
+          ...prev,
+          ...l,
+          userId: l.userId, // keep original type coming from backend
+        });
+      });
+
+      state.friendLocations = Array.from(byId.values());
     },
 
     clearError: (state) => {
@@ -154,7 +194,12 @@ const locationSlice = createSlice({
   },
 });
 
-export const { setCurrentPosition, updateFriendLocationInMap, clearError } =
+export const {
+  setCurrentPosition,
+  updateFriendLocationInMap,
+  setFriendLocationsFromSocket,
+  clearError,
+} =
   locationSlice.actions;
 
 // ─── Selectors ────────────────────────────────────────────────────────────────

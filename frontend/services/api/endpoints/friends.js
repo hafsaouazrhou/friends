@@ -119,9 +119,9 @@ export const searchUsers = async (query) => {
 
   return results.map((u) => {
     let requestStatus = 'none';
-    if (friends.some((f) => f.id === u.id)) requestStatus = 'friend';
-    else if (sentRequests.some((r) => r.friend?.id === u.id)) requestStatus = 'pending_sent';
-    else if (pendingRequests.some((r) => r.user?.id === u.id)) requestStatus = 'pending_received';
+    if (friends.some((f) => String(f.id) === String(u.id))) requestStatus = 'friend';
+    else if (sentRequests.some((r) => String(r.friend?.id) === String(u.id))) requestStatus = 'pending_sent';
+    else if (pendingRequests.some((r) => String(r.user?.id) === String(u.id))) requestStatus = 'pending_received';
     return { ...u, requestStatus };
   });
 };

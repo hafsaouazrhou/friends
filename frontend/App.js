@@ -8,6 +8,8 @@ import DrawerNavigator from './navigation/DrawerNavigator';
 import tokenStore from './services/api/tokenStore';
 import { loginSuccess } from './redux/auth_slice';
 import { getMe } from './services/api/endpoints/users';
+import usePushNotifications from './hooks/usePushNotifications';
+import useInAppNotifications from './hooks/useInAppNotifications';
 
 /**
  * Tries to rehydrate the user session from persisted tokens.
@@ -19,6 +21,9 @@ function RootNavigator() {
   const dispatch  = useDispatch();
   const isLoggedIn = useSelector((state) => state.auth.isLoggedIn);
   const [booting, setBooting] = useState(true);
+
+  usePushNotifications();
+  useInAppNotifications();
 
   useEffect(() => {
     const rehydrate = async () => {

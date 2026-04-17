@@ -35,7 +35,7 @@ const FriendMarker = ({ friend, onPress }) => {
   }, [isOnline, pulseAnim]);
 
   // Guard: needs a location with valid coords
-  if (!friend.location?.latitude || !friend.location?.longitude) return null;
+  if (friend.location?.latitude == null || friend.location?.longitude == null) return null;
 
   const initials    = getInitials(friend.name);
   const avatarColor = getAvatarColor(friend.id);
@@ -47,12 +47,13 @@ const FriendMarker = ({ friend, onPress }) => {
 
   return (
     <Marker
+      key={String(friend.id)}
+      identifier={String(friend.id)}
       coordinate={{
         latitude:  friend.location.latitude,
         longitude: friend.location.longitude,
       }}
       onPress={() => onPress && onPress(friend)}
-      tracksViewChanges={false}
     >
       <View style={styles.markerContainer}>
         {/* Pulse ring when online */}

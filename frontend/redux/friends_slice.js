@@ -113,17 +113,22 @@ const friendsSlice = createSlice({
   reducers: {
     /**
      * Update a single friend's location from WebSocket event.
-     * @param {object} action.payload - { userId, latitude, longitude, lastUpdated }
+     * @param {object} action.payload - { userId, latitude, longitude, timestamp }
      */
     updateFriendLocation: (state, action) => {
-      const { userId, latitude, longitude, lastUpdated } = action.payload;
-      const friend = state.friends.find((f) => f.id === userId);
+      const { userId, latitude, longitude, timestamp } = action.payload;
+      const friend = state.friends.find((f) => String(f.id) === String(userId));
       if (friend) {
+        const prevTs = friend.location?.timestamp ? Date.parse(friend.location.timestamp) : 0;
+        const nextTs = timestamp ? Date.parse(timestamp) : Date.now();
+        if (Number.isFinite(prevTs) && Number.isFinite(nextTs) && nextTs < prevTs) {
+          return; // ignore older updates
+        }
         friend.location = {
           ...(friend.location || {}),
           latitude,
           longitude,
-          lastUpdated,
+          timestamp,
           isSharing: true,
         };
       }
@@ -134,11 +139,10 @@ const friendsSlice = createSlice({
      */
     updateFriendOnlineStatus: (state, action) => {
       const { userId, isOnline, lastSeen } = action.payload;
-      const friend = state.friends.find((f) => f.id === userId);
+      const friend = state.friends.find((f) => String(f.id) === String(userId));
       if (friend) {
-        if (!friend.location) friend.location = {};
-        friend.location.isOnline = isOnline;
-        if (lastSeen) friend.location.lastSeen = lastSeen;
+        friend.isOnline = isOnline;
+        if (lastSeen) friend.lastActive = lastSeen;
       }
     },
 
@@ -233,7 +237,7 @@ export const {
 
 export const selectFriends = (state) => state.friends.friends;
 export const selectOnlineFriends = (state) =>
-  state.friends.friends.filter((f) => f.location?.isOnline);
+  state.friends.friends.filter((f) => f.isOnline);
 export const selectPendingRequests = (state) => state.friends.requests;
 export const selectSearchResults = (state) => state.friends.searchResults;
 export const selectFriendsLoading = (state) => state.friends.loading;

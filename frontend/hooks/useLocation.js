@@ -7,7 +7,8 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { setCurrentPosition, pushLocationUpdate } from '../redux/location_slice';
+import { setCurrentPosition, selectIsSharing } from '../redux/location_slice';
+import socketService from '../services/websocket/socketService';
 import tokenStore from '../services/api/tokenStore';
 
 // Fallback position (Casablanca) when expo-location isn't available
@@ -16,6 +17,7 @@ const MOCK_POSITION = { latitude: 33.5731, longitude: -7.5898 };
 const useLocation = () => {
   const dispatch = useDispatch();
   const currentPosition = useSelector((s) => s.location.currentPosition);
+  const isSharing = useSelector(selectIsSharing);
   const [permissionStatus, setPermissionStatus] = useState('undetermined');
   const [error, setError] = useState(null);
   const [isTracking, setIsTracking] = useState(false);
@@ -61,9 +63,9 @@ const useLocation = () => {
       try {
         locationSubscription.current = await ExpoLocation.watchPositionAsync(
           {
-            accuracy: ExpoLocation.Accuracy.Balanced,
-            timeInterval: 10000,
-            distanceInterval: 10,
+            accuracy: ExpoLocation.Accuracy.Highest,
+            timeInterval: 3000,
+            distanceInterval: 1,
           },
           (loc) => {
             const coords = {
@@ -71,7 +73,13 @@ const useLocation = () => {
               longitude: loc.coords.longitude,
             };
             dispatch(setCurrentPosition(coords));
-            dispatch(pushLocationUpdate(coords));
+            if (isSharing) {
+              socketService.shareLocationUpdate(
+                coords.latitude,
+                coords.longitude,
+                loc.coords.accuracy
+              );
+            }
           }
         );
       } catch (err) {
@@ -81,7 +89,7 @@ const useLocation = () => {
     } else {
       _startFallbackTracking();
     }
-  }, [dispatch, requestPermissions]);
+  }, [dispatch, requestPermissions, isSharing]);
 
   const _startFallbackTracking = () => {
     let lat = MOCK_POSITION.latitude;
@@ -89,15 +97,19 @@ const useLocation = () => {
 
     const coords = { latitude: lat, longitude: lng };
     dispatch(setCurrentPosition(coords));
-    dispatch(pushLocationUpdate(coords));
+    if (isSharing) {
+      socketService.shareLocationUpdate(coords.latitude, coords.longitude);
+    }
 
     trackingInterval.current = setInterval(() => {
       lat += (Math.random() - 0.5) * 0.0001;
       lng += (Math.random() - 0.5) * 0.0001;
       const updated = { latitude: lat, longitude: lng };
       dispatch(setCurrentPosition(updated));
-      dispatch(pushLocationUpdate(updated));
-    }, 10000);
+      if (isSharing) {
+        socketService.shareLocationUpdate(updated.latitude, updated.longitude);
+      }
+    }, 3000);
   };
 
   const stopTracking = useCallback(() => {
